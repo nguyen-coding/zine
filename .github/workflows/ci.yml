@@ -17,7 +17,13 @@ jobs:
     # 8 GB RAM hardware baseline. No desktop/GPU components are built.
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        # actions/checkout is not used: this repository is stored in SHA-256
+        # object format (extensions.objectformat=sha256), and actions/checkout
+        # inits a default SHA-1 client repo before fetching, which fails on a
+        # SHA-256 server. git clone adopts the server's object format, so it
+        # reliably checks out the exact commit for both SHA-1 and SHA-256 repos.
+        run: |
+          git clone --depth=1 --branch "${{ github.ref_name }}" "https://github.com/${{ github.repository }}.git" .
 
       - name: Install Zig 0.17.1
         run: |
