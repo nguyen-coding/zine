@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [foundation/0.0.1]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Zine 0.0.1 (Zig 0.17.1)
+    runs-on: ubuntu-latest
+    # Single job, no matrix. Keeps peak build memory low and matches the
+    # 8 GB RAM hardware baseline. No desktop/GPU components are built.
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Install Zig 0.17.1
+        run: |
+          set -euo pipefail
+          ZIG_VERSION=0.17.1
+          ZIG_ARCHIVE=zig-x86_64-linux-${ZIG_VERSION}.tar.xz
+          # Authoritative source: official Zig release index (ziglang.org).
+          # Shasum recorded from https://ziglang.org/download/index.json.
+          ZIG_URL="https://ziglang.org/download/${ZIG_VERSION}/${ZIG_ARCHIVE}"
+          ZIG_SHA256="3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a"
+          curl -fsSL --max-time 180 -o "/tmp/${ZIG_ARCHIVE}" "${ZIG_URL}"
+          echo "${ZIG_SHA256}  /tmp/${ZIG_ARCHIVE}" | sha256sum -c -
+          tar -xf "/tmp/${ZIG_ARCHIVE}" -C /tmp
+          echo "/tmp/zig-x86_64-linux-${ZIG_VERSION}" >> "$GITHUB_PATH"
+          rm -f "/tmp/${ZIG_ARCHIVE}"
+
+      - name: Verify Zig compiler version
+        run: zig version
+
+      - name: Check formatting
+        run: zig fmt --check build.zig src/root.zig
+
+      - name: Build Zine library
+        run: zig build
+
+      - name: Run Zine unit tests
+        run: zig build test
