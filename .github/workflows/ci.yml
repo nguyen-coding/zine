@@ -2,9 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [foundation/0.0.1]
+    branches:
+      - main
+      - foundation/0.0.1
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 permissions:
   contents: read
