@@ -21,9 +21,32 @@ jobs:
         # object format (extensions.objectformat=sha256), and actions/checkout
         # inits a default SHA-1 client repo before fetching, which fails on a
         # SHA-256 server. git clone adopts the server's object format, so it
-        # reliably checks out the exact commit for both SHA-1 and SHA-256 repos.
+        # reliably works for both SHA-1 and SHA-256 repos.
+        # Fetch the exact ref that triggered this run (a branch ref on push,
+        # refs/pull/<number>/merge on pull_request) -- never assume
+        # github.ref_name is a branch name -- then fail unless the checked-out
+        # commit exactly equals the SHA that triggered the workflow.
+        # Event values are passed via env:, not interpolated into shell source.
+        env:
+          CHECKOUT_REF: ${{ github.ref }}
+          CHECKOUT_SHA: ${{ github.sha }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
         run: |
-          git clone --depth=1 --branch "${{ github.ref_name }}" "https://github.com/${{ github.repository }}.git" .
+          set -euo pipefail
+          case "$CHECKOUT_REF" in
+            refs/heads/*|refs/pull/*/merge) ;;
+            *) echo "Unexpected checkout ref: $CHECKOUT_REF" >&2; exit 1 ;;
+          esac
+          git clone --no-checkout --depth=1 "$REPO_URL" .
+          git fetch --no-tags --depth=1 origin "$CHECKOUT_REF"
+          FETCHED_SHA="$(git rev-parse FETCH_HEAD)"
+          echo "Expected SHA: $CHECKOUT_SHA"
+          echo "Fetched SHA:  $FETCHED_SHA"
+          test "$FETCHED_SHA" = "$CHECKOUT_SHA"
+          git checkout --detach FETCH_HEAD
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          echo "Actual SHA:   $ACTUAL_SHA"
+          test "$ACTUAL_SHA" = "$CHECKOUT_SHA"
 
       - name: Install Zig 0.17.1
         run: |
@@ -41,7 +64,10 @@ jobs:
           rm -f "/tmp/${ZIG_ARCHIVE}"
 
       - name: Verify Zig compiler version
-        run: zig version
+        run: |
+          set -euo pipefail
+          zig version
+          test "$(zig version)" = "0.17.1"
 
       - name: Check formatting
         run: zig fmt --check build.zig src/root.zig
