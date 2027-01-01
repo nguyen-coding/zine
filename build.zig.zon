@@ -1,0 +1,16 @@
+.{
+    .name = .zine,
+    .version = "0.0.1",
+    .fingerprint = 0xa466bcb50f2cad9b,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{},
+    .paths = .{
+        "AGENTS.md",
+        "README.md",
+        "LICENSE",
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "docs",
+    },
+}
